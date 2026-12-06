@@ -180,12 +180,12 @@
       if (this.has("fungal")) {
         for (let m = 0; m < W * H; m++) {
           if (this.grid[m] !== MINERAL || this.roots.has(m)) continue;
+          let best = -1, bd = 3;
           for (const [r, v] of this.roots) {
-            if (!v.rot && Math.abs(X(r) - X(m)) + Math.abs(Y(r) - Y(m)) <= 2) {
-              prod.set(r, (prod.get(r) || 0) + YIELD[MINERAL] * 0.4 * this.ymult(MINERAL));
-              break;
-            }
+            const d = Math.abs(X(r) - X(m)) + Math.abs(Y(r) - Y(m));
+            if (!v.rot && d < bd) { bd = d; best = r; } // feed through the nearest root
           }
+          if (best >= 0) prod.set(best, (prod.get(best) || 0) + YIELD[MINERAL] * 0.4 * this.ymult(MINERAL));
         }
       }
       return prod;
