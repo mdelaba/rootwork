@@ -76,16 +76,41 @@ func _environment() -> void:
 func _camera() -> void:
 	cam = Camera3D.new()
 	cam.fov = 38.0
-	cam.position = Vector3(5.0, -1.2, 15.5)
+	cam.position = Vector3(5.0, 0.2, 21.0)
 	add_child(cam)
-	cam.look_at(Vector3(5.0, -1.8, 0.0))
+	cam.look_at(Vector3(5.0, -0.6, 0.0))
 
 
 func _model(name: String) -> Node3D:
 	if not model_cache.has(name):
 		model_cache[name] = load(MODELS + name + ".glb")
 	var scene: PackedScene = model_cache[name]
-	return scene.instantiate()
+	var inst: Node3D = scene.instantiate()
+	_recolor(inst)
+	return inst
+
+
+const PALETTE := {
+	"grass": Color(0.33, 0.6, 0.22), "leafsGreen": Color(0.28, 0.58, 0.2), "leafsDark": Color(0.14, 0.38, 0.2),
+	"leafsFall": Color(0.85, 0.45, 0.14), "stone": Color(0.5, 0.5, 0.52), "dirt": Color(0.4, 0.26, 0.15),
+	"woodBark": Color(0.4, 0.26, 0.15), "woodBarkDark": Color(0.28, 0.18, 0.11), "woodBirch": Color(0.9, 0.88, 0.8),
+	"woodDark": Color(0.28, 0.18, 0.11), "woodInner": Color(0.75, 0.6, 0.4), "colorRed": Color(0.8, 0.15, 0.12),
+	"colorTan": Color(0.8, 0.65, 0.45), "colorPurple": Color(0.6, 0.3, 0.8), "colorYellow": Color(0.95, 0.8, 0.2),
+	"colorWhite": Color(0.92, 0.92, 0.9), "_defaultMat": Color(0.6, 0.6, 0.6),
+}
+
+
+func _recolor(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var old := mi.mesh.surface_get_material(s)
+			var nm := StandardMaterial3D.new()
+			nm.albedo_color = PALETTE.get(old.resource_name if old else "", Color(0.6, 0.6, 0.6))
+			nm.roughness = 0.9
+			mi.set_surface_override_material(s, nm)
+	for c in node.get_children():
+		_recolor(c)
 
 
 func _build_soil() -> void:
@@ -138,19 +163,19 @@ func _decorate(p: Vector2i) -> void:
 	match k:
 		Sim.C.ROCK:
 			node = _model("rock_largeA")
-			node.scale = Vector3.ONE * 1.1
+			node.scale = Vector3.ONE * 1.5
 		Sim.C.WATER:
 			node = _model("stone_smallA") if false else _model("rock_smallA")
 			_tint(node, Color(0.25, 0.6, 1.0))
-			node.scale = Vector3.ONE * 1.3
+			node.scale = Vector3.ONE * 2.3
 		Sim.C.MINERAL:
 			node = _model("rock_smallB")
 			_tint(node, Color(1.0, 0.75, 0.2))
-			node.scale = Vector3.ONE * 1.2
+			node.scale = Vector3.ONE * 1.9
 		Sim.C.CRYSTAL:
 			node = _model("rock_tallA")
 			_tint(node, Color(0.85, 0.3, 1.0))
-			node.scale = Vector3.ONE * 0.9
+			node.scale = Vector3.ONE * 1.1
 	if node:
 		node.position = Vector3(p.x, -p.y - 0.35, 0.55)
 		node.name = "deco_%d_%d" % [p.x, p.y]
