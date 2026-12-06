@@ -3,28 +3,14 @@
 You are the roots of one tree. Growing the tree is the goal.
 
 ## Core loop
-1. Cutaway 3D soil block under a tree. Click soil cells to grow roots.
-2. Buried water pockets and mineral veins feed the trunk when a root reaches them.
-3. Trunk growth produces sap (currency). Spend it on roots and upgrades.
+1. Cutaway 2D soil grid under a tree. Click soil, or press on a root and drag, to grow roots.
+2. Water pockets, mineral veins, crystal veins and deep springs feed the trunk when a root reaches them.
+3. Sap is the currency. Spend it on roots and upgrades. Reach total sap 50,000 to win.
 
-## Difficulty (not easy)
-- Root cost rises steeply with depth and with total network size.
-- Water pockets deplete and refill slowly. Reach is not enough; throughput is limited per root segment.
-- Rocks block growth until the matching upgrade is bought.
-- Rot spreads along roots each tick. Cutting a branch stops it but loses that branch's income and refunds nothing.
-- Rival roots race to the same water and take it if they arrive first.
-- Seasons: dry seasons cut water flow, so weak branches starve and must be chosen between.
-- Upgrades are expensive, few, and some are mutually exclusive.
-- Losing: untreated rot can drop the tree back one growth stage.
-
-## Upgrades
-Rock-dissolving tips, fungal partners (link nearby minerals), taproot (deep crystal veins), rot resistance, drought storage.
-
-## Progress
-Tree above ground grows sapling to full canopy in stages. Final stage = win.
-
-## Look
-Low-poly diorama block, layered stylized soil, glowing roots, real tree models (Quaternius/Kenney), WorldEnvironment, shadows, particles, SFX.
-
-## Camera
-Fixed orbiting 3D view of the cutaway block, mouse click to grow/cut.
+## Pressure
+- Root cost rises with depth and network size.
+- Water pockets deplete and refill. Each segment has a flow capacity.
+- Rocks block growth until Rock Tips. Crystal needs Taproot.
+- Rot spreads along roots; cut the branch to stop it.
+- Rival trees creep toward water pockets (slower the deeper they are).
+- Dry seasons cut flow.
