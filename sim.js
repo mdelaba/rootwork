@@ -22,7 +22,7 @@
     repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
     cap4: { name: "Thick Roots IV", cost: 2500, req: "cap3", desc: "Segment capacity to 28." },
     antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s) and new rot appears 50% less often." },
-    press: { name: "Sap Press", cost: 5000, req: "cap3", desc: "All income x1.5." },
+    press: { name: "Sap Press", cost: 5000, req: "cap3", desc: "All income x2." },
     storage: { name: "Drought Storage", cost: 600, desc: "Dry season keeps 75% of your flow instead of 35%." },
   };
 
@@ -222,7 +222,7 @@
         const f = pre.get(p), ratio = f > 0 ? this.flow.get(p) / f : 1;
         delivered.set(p, ratio * delivered.get(this.roots.get(p).p));
       }
-      this.income = (this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME) * (this.has("press") ? 1.5 : 1);
+      this.income = (this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME) * (this.has("press") ? 2 : 1);
       for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * (this.grid[p] === WATER ? 0.5 : 1) * (delivered.get(p) ?? 1) * dt));
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
