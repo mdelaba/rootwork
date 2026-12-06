@@ -12,6 +12,7 @@
   // ---------------------------------------------------------------- audio (all synthesized)
   const Snd = (function () {
     let ctx = null, master = null, muted = false, wind = null, rain = null, padTimer = null, noise = null;
+    let musicBus = null, musicOn = true, dryMode = false, nextStep = 0, step = 0;
     function init() {
       if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -30,8 +31,58 @@
       const lfo = ctx.createOscillator(), lg = ctx.createGain();
       lfo.frequency.value = 0.12; lg.gain.value = 0.025;
       lfo.connect(lg); lg.connect(wind.gain); lfo.start();
-      padTimer = setInterval(pad, 3600);
-      pad();
+      musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 1 : 0;
+      const echo = ctx.createDelay(1); echo.delayTime.value = 0.375;
+      const fb = ctx.createGain(); fb.gain.value = 0.32;
+      const wet = ctx.createGain(); wet.gain.value = 0.35;
+      musicBus.connect(master); musicBus.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(master);
+      nextStep = ctx.currentTime + 0.2; step = 0;
+      padTimer = setInterval(schedule, 100);
+    }
+    // ---- generative score: 8th-note sequencer, 4-bar loops, progression depends on season
+    const BPM = 84, STEP = 60 / BPM / 2;
+    const PROG = {
+      wet: [[48, [0, 4, 7]], [45, [0, 3, 7]], [41, [0, 4, 7]], [43, [0, 4, 7]]],
+      dry: [[45, [0, 3, 7]], [41, [0, 4, 7]], [48, [0, 4, 7]], [40, [0, 3, 7]]],
+    };
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    function note(m, t, dur, type, vol, atk) {
+      const o = ctx.createOscillator(), gn = ctx.createGain();
+      o.type = type; o.frequency.value = mtof(m);
+      gn.gain.setValueAtTime(0.0001, t);
+      gn.gain.exponentialRampToValueAtTime(vol, t + (atk || 0.012));
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(gn); gn.connect(musicBus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function schedule() {
+      if (!ctx || muted || !musicOn) { if (ctx) nextStep = Math.max(nextStep, ctx.currentTime); return; }
+      while (nextStep < ctx.currentTime + 0.35) { playStep(step, nextStep); step = (step + 1) % 32; nextStep += STEP; }
+    }
+    function playStep(s, t) {
+      const bar = Math.floor(s / 8), b = s % 8;
+      const [root, ch] = PROG[dryMode ? "dry" : "wet"][bar];
+      if (b === 0) {
+        note(root - 12, t, STEP * 7, "sine", 0.16, 0.03);
+        for (const iv of ch) note(root + 12 + iv, t, STEP * 8, "sine", 0.028, 0.5);
+      }
+      if (b === 4) note(root - 12 + ch[2], t, STEP * 3, "sine", 0.09, 0.02);
+      if (Math.random() < 0.82) {
+        const seq = [0, 1, 2, 1, 2, 1, 0, 1], iv = ch[seq[b] % 3];
+        note(root + 24 + iv, t, STEP * 2.2, "triangle", 0.05, 0.008);
+      }
+      if ((b === 0 || b === 3 || b === 6) && Math.random() < 0.55) {
+        const scale = dryMode ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
+        const m = root + 36 + scale[Math.floor(Math.random() * scale.length)];
+        note(m, t, STEP * 3, "sine", 0.075, 0.015);
+      }
+      if (b % 2 === 1) hitAt(t, 0.05, "highpass", 6000, 0.025);
+    }
+    function hitAt(t, dur, type, freq, vol) {
+      const src = ctx.createBufferSource(); src.buffer = noise;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+      const gn = ctx.createGain();
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(gn); gn.connect(musicBus); src.start(t, Math.random()); src.stop(t + dur + 0.02);
     }
     function loopNoise(type, freq, vol) {
       const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
@@ -39,20 +90,6 @@
       const gn = ctx.createGain(); gn.gain.value = vol;
       src.connect(f); f.connect(gn); gn.connect(master); src.start();
       return { gain: gn.gain };
-    }
-    function pad() {
-      if (!ctx || muted) return;
-      const notes = [196, 220, 261.6, 293.7, 329.6, 392, 440];
-      const f = notes[Math.floor(Math.random() * notes.length)];
-      for (const det of [-4, 4]) {
-        const o = ctx.createOscillator(), gn = ctx.createGain();
-        o.type = "sine"; o.frequency.value = f; o.detune.value = det;
-        const t = ctx.currentTime;
-        gn.gain.setValueAtTime(0, t);
-        gn.gain.linearRampToValueAtTime(0.035, t + 1.6);
-        gn.gain.linearRampToValueAtTime(0, t + 5.5);
-        o.connect(gn); gn.connect(master); o.start(t); o.stop(t + 5.6);
-      }
     }
     function tone(freq, dur, type, vol, slide, delay) {
       if (!ctx || muted) return;
@@ -80,7 +117,9 @@
       init,
       toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; return muted; },
       isMuted: () => muted,
+      toggleMusic() { musicOn = !musicOn; if (musicBus) musicBus.gain.value = musicOn ? 1 : 0; return !musicOn; },
       season(dry) {
+        dryMode = dry;
         if (!ctx) return;
         rain.gain.setTargetAtTime(dry ? 0 : 0.045, ctx.currentTime, 1.5);
       },
@@ -614,7 +653,9 @@
   $("mode").onclick = () => { mode = mode === "grow" ? "cut" : "grow"; $("mode").textContent = "Mode: " + (mode === "grow" ? "Grow" : "Cut"); };
   $("mute").onclick = () => { Snd.init(); $("mute").textContent = "Sound: " + (Snd.toggle() ? "off" : "on"); };
   $("again").onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } newGame(true); };
+  $("music").onclick = () => { Snd.init(); $("music").textContent = "Music: " + (Snd.toggleMusic() ? "off" : "on"); };
   window.addEventListener("keydown", (e) => {
+    if (e.key === "n" || e.key === "N") $("music").click();
     if (e.key === "m" || e.key === "M") $("mute").click();
     if (e.key === "c" || e.key === "C") $("mode").click();
   });
