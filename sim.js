@@ -12,7 +12,7 @@
     cap1: { name: "Thick Roots I", cost: 80, desc: "Segment capacity 3.5 to 6." },
     cap2: { name: "Thick Roots II", cost: 300, req: "cap1", desc: "Segment capacity to 10." },
     cap3: { name: "Thick Roots III", cost: 1100, req: "cap2", desc: "Segment capacity to 17." },
-    fungal: { name: "Fungal Web", cost: 260, excl: "taproot", desc: "Minerals within 2 cells feed you at 40%. Excludes Taproot." },
+    fungal: { name: "Fungal Web", cost: 260, excl: "taproot", desc: "Minerals within 3 cells feed you at 100%. Excludes Taproot." },
     taproot: { name: "Taproot", cost: 420, excl: "fungal", desc: "Unlocks crystal veins; deep roots 35% cheaper. Excludes Fungal Web." },
     resist: { name: "Rot Resistance", cost: 200, desc: "Rot starts later and spreads less." },
     roothairs: { name: "Root Hairs", cost: 500, desc: "Water pockets yield 50% more." },
@@ -180,12 +180,12 @@
       if (this.has("fungal")) {
         for (let m = 0; m < W * H; m++) {
           if (this.grid[m] !== MINERAL || this.roots.has(m)) continue;
-          let best = -1, bd = 3;
+          let best = -1, bd = 4;
           for (const [r, v] of this.roots) {
             const d = Math.abs(X(r) - X(m)) + Math.abs(Y(r) - Y(m));
             if (!v.rot && d < bd) { bd = d; best = r; } // feed through the nearest root
           }
-          if (best >= 0) prod.set(best, (prod.get(best) || 0) + YIELD[MINERAL] * 0.4 * this.ymult(MINERAL));
+          if (best >= 0) prod.set(best, (prod.get(best) || 0) + YIELD[MINERAL] * this.ymult(MINERAL));
         }
       }
       return prod;
