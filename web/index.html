@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootwork</title>
+<style>
+  :root { --bg:#1b1410; --panel:#2a1f18; --edge:#4a3626; --text:#f3e6d2; --dim:#b9a58b; --gold:#e9c46a; --water:#4cb0ff; --rot:#b768d6; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family: Georgia, "Times New Roman", serif; }
+  #app { display:flex; gap:12px; padding:12px; height:100%; justify-content:center; align-items:flex-start; }
+  #stage { position:relative; flex:0 1 auto; max-width:calc(100vw - 350px); max-height:calc(100vh - 24px); aspect-ratio: 960/760; }
+  canvas { width:100%; height:100%; display:block; border-radius:14px; border:2px solid var(--edge); background:#000; cursor:crosshair; }
+  #hud { position:absolute; left:14px; top:14px; background:rgba(27,20,16,.82); border:1px solid var(--edge); border-radius:12px; padding:10px 14px; min-width:250px; backdrop-filter: blur(3px); }
+  #sap { font-size:30px; color:var(--gold); line-height:1; }
+  #sap small { font-size:15px; color:var(--dim); margin-left:6px; }
+  #bar { height:8px; background:#120d0a; border-radius:5px; margin:9px 0 6px; overflow:hidden; border:1px solid var(--edge); }
+  #bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#6bbf59,#c9e265); transition:width .3s; }
+  .row { font-size:14px; color:var(--dim); display:flex; justify-content:space-between; gap:10px; }
+  .row b { color:var(--text); font-weight:normal; }
+  #season { font-weight:bold; }
+  #log { position:absolute; left:14px; bottom:14px; right:14px; pointer-events:none; display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+  #log div { background:rgba(27,20,16,.85); border-left:3px solid var(--gold); padding:5px 10px; border-radius:6px; font-size:14px; animation:fade 7s forwards; }
+  #log div.rot { border-color:var(--rot); } #log div.rival { border-color:#e05a47; } #log div.win { border-color:#7ee081; }
+  @keyframes fade { 0%,80% { opacity:1 } 100% { opacity:0 } }
+  #tip { position:absolute; pointer-events:none; background:rgba(15,10,8,.92); border:1px solid var(--edge); padding:6px 10px; border-radius:8px; font-size:13px; display:none; white-space:pre; z-index:5; }
+  aside { width:310px; flex:0 0 310px; background:var(--panel); border:2px solid var(--edge); border-radius:14px; padding:12px; max-height:calc(100vh - 24px); overflow:auto; }
+  aside h2 { margin:0 0 8px; font-size:20px; font-weight:normal; color:var(--gold); }
+  .upg { width:100%; text-align:left; margin:0 0 8px; padding:9px 11px; border-radius:10px; border:1px solid var(--edge); background:#38281d; color:var(--text); font:inherit; cursor:pointer; transition:transform .08s, background .15s; }
+  .upg:hover:not(:disabled) { background:#4a3524; transform:translateY(-1px); }
+  .upg:disabled { opacity:.5; cursor:default; }
+  .upg .n { display:flex; justify-content:space-between; font-size:15px; }
+  .upg .c { color:var(--gold); }
+  .upg .d { font-size:12px; color:var(--dim); margin-top:3px; line-height:1.3; }
+  .upg.afford { border-color:var(--gold); box-shadow:0 0 10px rgba(233,196,106,.25); }
+  .upg.owned { border-color:#5e9e55; } .upg.owned .c { color:#8fd283; }
+  .tools { display:flex; gap:8px; margin-top:6px; }
+  .tools button { flex:1; padding:8px; border-radius:8px; border:1px solid var(--edge); background:#38281d; color:var(--text); font:inherit; cursor:pointer; }
+  .help { font-size:12px; color:var(--dim); line-height:1.5; margin-top:10px; }
+  #win { position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; background:rgba(10,20,8,.7); border-radius:14px; text-align:center; }
+  #win h1 { font-size:44px; margin:0 0 8px; color:#bff08a; font-weight:normal; }
+  #win button { margin-top:16px; padding:10px 22px; font:inherit; font-size:18px; border-radius:10px; border:1px solid #bff08a; background:#264a1d; color:#fff; cursor:pointer; }
+  @media (max-width: 900px) { #app { flex-direction:column; align-items:center; } #stage { max-width:100%; } aside { width:100%; flex:none; max-height:none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c" width="960" height="760"></canvas>
+    <div id="hud">
+      <div id="sap">0<small>+0/s</small></div>
+      <div id="bar"><i></i></div>
+      <div class="row"><span>Stage</span><b id="stg">0 / 5</b></div>
+      <div class="row"><span>Season</span><b id="season">wet</b></div>
+      <div class="row"><span>Rot</span><b id="rotp">0%</b></div>
+      <div class="row"><span>Roots</span><b id="rootn">1</b></div>
+    </div>
+    <div id="log"></div>
+    <div id="tip"></div>
+    <div id="win"><h1>The tree stands tall.</h1><div id="wintime"></div><button id="again">Plant a new tree</button></div>
+  </div>
+  <aside>
+    <h2>Upgrades</h2>
+    <div id="upgs"></div>
+    <div class="tools">
+      <button id="mode">Mode: Grow</button>
+      <button id="mute">Sound: on</button>
+    </div>
+    <div class="help">
+      Click soil next to a root to grow. Right-click a root to cut it (the branch and everything past it dies, no refund).<br>
+      Water runs dry and refills slowly. Each root can only carry so much; orange roots are at capacity.<br>
+      Red lines creeping toward a pocket are rivals. Reach it first.<br>
+      Keys: <b>M</b> mute, <b>C</b> toggle cut mode.
+    </div>
+  </aside>
+</div>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

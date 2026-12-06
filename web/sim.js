@@ -1,0 +1,271 @@
+// Rootwork game rules. No DOM, so it can be tested in node.
+(function (root) {
+  const W = 11, H = 8;
+  const TRUNK = 5; // cell index of (x=5, y=0)
+  const LEAF_INCOME = 0.4;
+  const SOIL = 0, ROCK = 1, WATER = 2, MINERAL = 3, CRYSTAL = 4;
+  const YIELD = { 2: 0.8, 3: 1.6, 4: 6.0 };
+  const STAGES = [0, 120, 600, 2200, 6500, 15000];
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const UPG = {
+    rocktips: { name: "Rock Tips", cost: 120, desc: "Roots can grow through rock (cost x2.5)." },
+    cap1: { name: "Thick Roots I", cost: 80, desc: "Segment capacity 2.5 to 4." },
+    cap2: { name: "Thick Roots II", cost: 300, req: "cap1", desc: "Segment capacity to 6." },
+    cap3: { name: "Thick Roots III", cost: 1100, req: "cap2", desc: "Segment capacity to 9." },
+    fungal: { name: "Fungal Web", cost: 260, excl: "taproot", desc: "Minerals within 2 cells feed you at 40%. Excludes Taproot." },
+    taproot: { name: "Taproot", cost: 420, excl: "fungal", desc: "Unlocks crystal veins; deep roots 35% cheaper. Excludes Fungal Web." },
+    resist: { name: "Rot Resistance", cost: 200, desc: "Rot starts later and spreads less." },
+    storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
+  };
+
+  const idx = (x, y) => y * W + x;
+  const X = (i) => i % W;
+  const Y = (i) => Math.floor(i / W);
+  function neigh(i) {
+    const x = X(i), y = Y(i), r = [];
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < W && ny < H) r.push(idx(nx, ny));
+    }
+    return r;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  class Sim {
+    constructor(seed) {
+      this.seed = seed;
+      this.rand = mulberry32(seed);
+      this.grid = new Array(W * H).fill(SOIL);
+      this.waterLeft = new Map();
+      this.waterMax = new Map();
+      this.claimed = new Set();
+      this.eta = new Map();
+      this.roots = new Map(); // index -> {p, rot}
+      this.flow = new Map();
+      this.owned = new Set();
+      this.sap = 30; this.total = 0; this.income = 0; this.time = 0;
+      this.won = false;
+      this.rotTimer = 0; this.spreadTimer = 0; this.rotDmgTimer = 0;
+      this.onMessage = () => {};
+      this._generate();
+      this.roots.set(TRUNK, { p: -1, rot: false });
+    }
+
+    rr(a, b) { return a + (b - a) * this.rand(); }
+    ri(a, b) { return Math.floor(this.rr(a, b + 1)); }
+
+    _generate() {
+      const used = new Set();
+      for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) used.add(idx(5 + dx, dy));
+      this._place(WATER, 1, 2, 3, 3, 7, used); // one reachable pocket so the start is fair
+      this._place(WATER, 5, 2, 6, 0, W - 1, used);
+      this._place(MINERAL, 7, 1, 6, 0, W - 1, used);
+      this._place(CRYSTAL, 3, 6, 7, 0, W - 1, used);
+      this._place(ROCK, 14, 1, 7, 0, W - 1, used);
+      for (const i of this.waterLeft.keys()) if (this.grid[i] === WATER) this.eta.set(i, this.rr(100, 280));
+    }
+
+    _place(kind, count, y0, y1, x0, x1, used) {
+      let placed = 0, guard = 0;
+      while (placed < count && guard++ < 500) {
+        const i = idx(this.ri(x0, x1), this.ri(y0, y1));
+        if (used.has(i)) continue;
+        used.add(i);
+        this.grid[i] = kind;
+        if (kind === WATER) { const a = this.rr(120, 220); this.waterLeft.set(i, a); this.waterMax.set(i, a); }
+        if (kind === CRYSTAL) { this.waterLeft.set(i, 150); this.waterMax.set(i, 150); }
+        placed++;
+      }
+    }
+
+    has(id) { return this.owned.has(id); }
+    stage() { let s = 0; for (let i = 0; i < STAGES.length; i++) if (this.total >= STAGES[i]) s = i; return s; }
+    isFrontier(i) { return neigh(i).some((n) => this.roots.has(n)); }
+
+    growable(i) {
+      if (this.roots.has(i) || this.claimed.has(i)) return false;
+      const k = this.grid[i];
+      if (k === ROCK && !this.has("rocktips")) return false;
+      if (k === CRYSTAL && !this.has("taproot")) return false;
+      return true;
+    }
+
+    cost(i) {
+      let base = 5 * (1 + 0.55 * Y(i));
+      if (this.has("taproot") && Y(i) >= 4) base *= 0.65;
+      if (this.grid[i] === ROCK) base *= 2.5;
+      return base * (1 + 0.05 * this.roots.size);
+    }
+
+    // returns "ok", "poor" (not enough sap) or "no"
+    grow(i) {
+      if (!this.growable(i) || !this.isFrontier(i)) return "no";
+      const c = this.cost(i);
+      if (this.sap < c) return "poor";
+      this.sap -= c;
+      let parent = TRUNK;
+      for (const n of neigh(i)) if (this.roots.has(n)) { parent = n; break; }
+      this.roots.set(i, { p: parent, rot: false });
+      return "ok";
+    }
+
+    // returns the list of removed cells
+    cut(i) {
+      if (i === TRUNK || !this.roots.has(i)) return [];
+      const doomed = [i];
+      for (let k = 0; k < doomed.length; k++)
+        for (const [q, r] of this.roots) if (r.p === doomed[k]) doomed.push(q);
+      for (const q of doomed) this.roots.delete(q);
+      return doomed;
+    }
+
+    canBuy(id) {
+      const u = UPG[id];
+      if (this.owned.has(id) || this.sap < u.cost) return false;
+      if (u.req && !this.owned.has(u.req)) return false;
+      if (u.excl && this.owned.has(u.excl)) return false;
+      return true;
+    }
+    buy(id) { if (!this.canBuy(id)) return false; this.sap -= UPG[id].cost; this.owned.add(id); return true; }
+
+    capacity() { return this.has("cap3") ? 9 : this.has("cap2") ? 6 : this.has("cap1") ? 4 : 2.5; }
+    isDry() { return this.time % 65 >= 40; }
+    seasonMult() { return this.isDry() ? (this.has("storage") ? 0.65 : 0.35) : 1; }
+    rotFraction() { let n = 0; for (const r of this.roots.values()) if (r.rot) n++; return n / this.roots.size; }
+
+    _produce() {
+      const prod = new Map();
+      for (const [p, r] of this.roots) {
+        if (r.rot) continue;
+        const k = this.grid[p];
+        if (YIELD[k] && !this.claimed.has(p)) {
+          if ((k === WATER || k === CRYSTAL) && this.waterLeft.get(p) <= 0) continue;
+          prod.set(p, YIELD[k]);
+        }
+      }
+      if (this.has("fungal")) {
+        for (let m = 0; m < W * H; m++) {
+          if (this.grid[m] !== MINERAL || this.roots.has(m)) continue;
+          for (const [r, v] of this.roots) {
+            if (!v.rot && Math.abs(X(r) - X(m)) + Math.abs(Y(r) - Y(m)) <= 2) {
+              prod.set(r, (prod.get(r) || 0) + YIELD[MINERAL] * 0.4);
+              break;
+            }
+          }
+        }
+      }
+      return prod;
+    }
+
+    step(dt) {
+      if (this.won) return;
+      this.time += dt;
+      const prod = this._produce();
+      const kids = new Map();
+      for (const [p, r] of this.roots) {
+        if (p === TRUNK) continue;
+        if (!kids.has(r.p)) kids.set(r.p, []);
+        kids.get(r.p).push(p);
+      }
+      const order = [TRUNK];
+      for (let i = 0; i < order.length; i++) for (const q of kids.get(order[i]) || []) order.push(q);
+      this.flow.clear();
+      const cap = this.capacity();
+      for (let j = order.length - 1; j >= 0; j--) {
+        const p = order[j];
+        if (this.roots.get(p).rot) { this.flow.set(p, 0); continue; }
+        let f = prod.get(p) || 0;
+        for (const q of kids.get(p) || []) f += this.flow.get(q);
+        this.flow.set(p, p === TRUNK ? f : Math.min(f, cap));
+      }
+      this.income = this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME;
+      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * dt));
+      for (const p of this.waterLeft.keys()) {
+        if (!(this.roots.has(p) && prod.has(p)))
+          this.waterLeft.set(p, Math.min(this.waterMax.get(p), this.waterLeft.get(p) + (this.grid[p] === WATER ? 0.2 : 0.1) * dt));
+      }
+      let rotted = 0;
+      for (const r of this.roots.values()) if (r.rot) rotted++;
+      const gain = this.income * dt - 0.25 * rotted * dt;
+      this.sap = Math.max(0, this.sap + gain);
+      if (gain > 0) this.total += gain;
+      this._rot(dt);
+      this._rivals();
+      if (this.total >= STAGES[STAGES.length - 1]) { this.won = true; this.onMessage("The tree has reached full height. You win.", "win"); }
+    }
+
+    _rot(dt) {
+      let interval = 45 / (1 + this.roots.size / 30);
+      if (this.has("resist")) interval *= 1.5;
+      this.rotTimer += dt;
+      if (this.rotTimer >= interval && this.roots.size > 8) {
+        this.rotTimer = 0;
+        const keys = [...this.roots.keys()];
+        const pick = keys[Math.floor(this.rand() * keys.length)];
+        if (pick !== TRUNK && !this.roots.get(pick).rot) {
+          this.roots.get(pick).rot = true;
+          this.onMessage("Rot has appeared in your roots. Cut it off.", "rot");
+        }
+      }
+      this.spreadTimer += dt;
+      if (this.spreadTimer >= 5) {
+        this.spreadTimer = 0;
+        const chance = this.has("resist") ? 0.15 : 0.35;
+        const infect = [];
+        for (const [p, r] of this.roots) {
+          if (!r.rot) continue;
+          for (const q of neigh(p)) if (this.roots.has(q) && q !== TRUNK && !this.roots.get(q).rot && this.rand() < chance) infect.push(q);
+        }
+        for (const q of infect) this.roots.get(q).rot = true;
+      }
+      if (this.rotFraction() > 0.35) {
+        this.rotDmgTimer += dt;
+        if (this.rotDmgTimer >= 10) {
+          this.rotDmgTimer = 0;
+          this.total *= 0.92;
+          this.onMessage("Rot is killing the tree. Progress lost.", "rot");
+        }
+      } else this.rotDmgTimer = 0;
+    }
+
+    _rivals() {
+      for (const p of this.waterLeft.keys()) {
+        if (this.grid[p] !== WATER || this.claimed.has(p) || this.roots.has(p)) continue;
+        if (this.time >= this.eta.get(p)) {
+          this.claimed.add(p);
+          this.onMessage("A rival tree took the water pocket at depth " + Y(p) + ".", "rival");
+        }
+      }
+    }
+
+    serialize() {
+      return JSON.stringify({
+        v: 1, seed: this.seed, grid: this.grid,
+        waterLeft: [...this.waterLeft], waterMax: [...this.waterMax], claimed: [...this.claimed], eta: [...this.eta],
+        roots: [...this.roots], owned: [...this.owned], sap: this.sap, total: this.total, time: this.time,
+        rotTimer: this.rotTimer, spreadTimer: this.spreadTimer, rotDmgTimer: this.rotDmgTimer, won: this.won,
+      });
+    }
+    static load(json) {
+      const d = JSON.parse(json);
+      const s = new Sim(d.seed);
+      s.grid = d.grid; s.waterLeft = new Map(d.waterLeft); s.waterMax = new Map(d.waterMax);
+      s.claimed = new Set(d.claimed); s.eta = new Map(d.eta); s.roots = new Map(d.roots); s.owned = new Set(d.owned);
+      s.sap = d.sap; s.total = d.total; s.time = d.time; s.won = d.won;
+      s.rotTimer = d.rotTimer; s.spreadTimer = d.spreadTimer; s.rotDmgTimer = d.rotDmgTimer;
+      s.rand = mulberry32((d.seed ^ Math.floor(d.time * 1000)) >>> 0);
+      return s;
+    }
+  }
+
+  const api = { Sim, W, H, TRUNK, SOIL, ROCK, WATER, MINERAL, CRYSTAL, STAGES, UPG, idx, X, Y, neigh, mulberry32 };
+  if (typeof module !== "undefined") module.exports = api;
+  else root.RW = api;
+})(typeof window !== "undefined" ? window : globalThis);
