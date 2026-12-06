@@ -220,7 +220,7 @@
       for (const p of this.waterLeft.keys()) {
         const l = this.waterLeft.get(p), m = this.waterMax.get(p);
         if (l <= 0.01) this.dried.add(p);
-        else if (l >= 0.3 * m) this.dried.delete(p); // must refill to 30% before flowing again, so flow doesn't flicker
+        else if (l >= 0.15 * m) this.dried.delete(p); // must refill to 15% before flowing again, so flow doesn't flicker
       }
       let rotted = 0;
       for (const r of this.roots.values()) if (r.rot) rotted++;

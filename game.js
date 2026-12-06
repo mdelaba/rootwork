@@ -655,6 +655,7 @@
     else if (sim.grid[i] === ROCK && !sim.has("rocktips")) s += "\nneeds Rock Tips";
     else if (sim.grid[i] === CRYSTAL && !sim.has("taproot")) s += "\nneeds Taproot";
     else if (sim.growable(i)) s += "\nnot next to a root";
+    if (sim.dried.has(i) && !sim.claimed.has(i)) s += "\nrecovering, flows again at " + Math.ceil(0.15 * sim.waterMax.get(i));
     if (sim.waterLeft.has(i) && !sim.claimed.has(i)) s += "\nremaining " + Math.floor(sim.waterLeft.get(i)) + " / " + Math.floor(sim.waterMax.get(i));
     if (sim.grid[i] === WATER && !sim.claimed.has(i) && !sim.roots.has(i)) s += "\nrival arrives in ~" + Math.max(0, Math.ceil(sim.etaOf(i) - sim.time)) + "s";
     return s;
