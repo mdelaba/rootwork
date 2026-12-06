@@ -9,9 +9,9 @@
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const UPG = {
     rocktips: { name: "Rock Tips", cost: 120, desc: "Roots can grow through rock (cost x2.5)." },
-    cap1: { name: "Thick Roots I", cost: 80, desc: "Segment capacity 2.5 to 4." },
-    cap2: { name: "Thick Roots II", cost: 300, req: "cap1", desc: "Segment capacity to 6." },
-    cap3: { name: "Thick Roots III", cost: 1100, req: "cap2", desc: "Segment capacity to 9." },
+    cap1: { name: "Thick Roots I", cost: 80, desc: "Segment capacity 3.5 to 5.5." },
+    cap2: { name: "Thick Roots II", cost: 300, req: "cap1", desc: "Segment capacity to 8." },
+    cap3: { name: "Thick Roots III", cost: 1100, req: "cap2", desc: "Segment capacity to 12." },
     fungal: { name: "Fungal Web", cost: 260, excl: "taproot", desc: "Minerals within 2 cells feed you at 40%. Excludes Taproot." },
     taproot: { name: "Taproot", cost: 420, excl: "fungal", desc: "Unlocks crystal veins; deep roots 35% cheaper. Excludes Fungal Web." },
     resist: { name: "Rot Resistance", cost: 200, desc: "Rot starts later and spreads less." },
@@ -20,7 +20,7 @@
     deeppump: { name: "Deep Pumps", cost: 1800, desc: "Deep springs and crystal veins yield 60% more." },
     surgeon: { name: "Rot Surgeon", cost: 450, desc: "Cutting a root refunds 40% of its growth cost." },
     repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
-    cap4: { name: "Thick Roots IV", cost: 4000, req: "cap3", desc: "Segment capacity to 14." },
+    cap4: { name: "Thick Roots IV", cost: 4000, req: "cap3", desc: "Segment capacity to 18." },
     storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
   };
 
@@ -154,7 +154,7 @@
     }
     buy(id) { if (!this.canBuy(id)) return false; this.sap -= UPG[id].cost; this.owned.add(id); return true; }
 
-    capacity() { return this.has("cap4") ? 14 : this.has("cap3") ? 9 : this.has("cap2") ? 6 : this.has("cap1") ? 4 : 2.5; }
+    capacity() { return this.has("cap4") ? 18 : this.has("cap3") ? 12 : this.has("cap2") ? 8 : this.has("cap1") ? 5.5 : 3.5; }
     ymult(k) {
       if (k === WATER) return this.has("roothairs") ? 1.5 : 1;
       if (k === MINERAL) return this.has("minertaste") ? 1.5 : 1;
