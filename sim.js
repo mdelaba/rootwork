@@ -161,7 +161,7 @@
       if (k === SPRING || k === CRYSTAL) return this.has("deeppump") ? 1.6 : 1;
       return 1;
     }
-    etaOf(i) { return this.eta.get(i) * (1 + 0.15 * Y(i)) * (this.has("repel") ? 1.8 : 1); }
+    etaOf(i) { return this.eta.get(i) * 2 * (1 + 0.2 * Y(i)) * (this.has("repel") ? 1.8 : 1); }
     isDry() { return this.time % 65 >= 40; }
     seasonMult() { return this.isDry() ? (this.has("storage") ? 0.65 : 0.35) : 1; }
     rotFraction() { let n = 0; for (const r of this.roots.values()) if (r.rot) n++; return n / this.roots.size; }
