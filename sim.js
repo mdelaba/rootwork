@@ -20,8 +20,9 @@
     deeppump: { name: "Deep Pumps", cost: 1800, desc: "Deep springs and crystal veins yield 60% more." },
     surgeon: { name: "Rot Surgeon", cost: 450, desc: "Cutting a root refunds 40% of its growth cost." },
     repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
-    cap4: { name: "Thick Roots IV", cost: 4000, req: "cap3", desc: "Segment capacity to 28." },
+    cap4: { name: "Thick Roots IV", cost: 2500, req: "cap3", desc: "Segment capacity to 28." },
     antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s) and new rot appears 50% less often." },
+    press: { name: "Sap Press", cost: 7500, req: "cap3", desc: "All income x1.5." },
     storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
   };
 
@@ -212,7 +213,7 @@
         for (const q of kids.get(p) || []) f += this.flow.get(q);
         this.flow.set(p, p === TRUNK ? f : Math.min(f, cap));
       }
-      this.income = this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME;
+      this.income = (this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME) * (this.has("press") ? 1.5 : 1);
       for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * dt));
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
