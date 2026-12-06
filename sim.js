@@ -212,7 +212,7 @@
         this.flow.set(p, p === TRUNK ? f : Math.min(f, cap));
       }
       this.income = this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME;
-      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * dt));
+      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * dt));
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
           this.waterLeft.set(p, Math.min(this.waterMax.get(p), this.waterLeft.get(p) + (this.grid[p] === WATER ? 0.2 : 0.1) * dt));
