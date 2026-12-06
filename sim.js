@@ -4,7 +4,7 @@
   const TRUNK = 6; // cell index of (x=6, y=0)
   const LEAF_INCOME = 0.4;
   const SOIL = 0, ROCK = 1, WATER = 2, MINERAL = 3, CRYSTAL = 4, SPRING = 5, AMBER = 6;
-  const YIELD = { 2: 0.8, 3: 1.6, 4: 6.0, 5: 3.5 };
+  const YIELD = { 2: 2.0, 3: 1.6, 4: 6.0, 5: 3.5 };
   const STAGES = [0, 200, 1200, 5000, 18000, 50000];
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const UPG = {
@@ -60,7 +60,7 @@
       this.flow = new Map();
       this.owned = new Set();
       this.sap = 30; this.total = 0; this.income = 0; this.time = 0;
-      this.won = false;
+      this.won = false; this.stageAwarded = 0;
       this.rotTimer = 0; this.spreadTimer = 0; this.rotDmgTimer = 0;
       this.onMessage = () => {};
       this._generate();
@@ -214,7 +214,7 @@
         this.flow.set(p, p === TRUNK ? f : Math.min(f, cap));
       }
       this.income = (this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME) * (this.has("press") ? 1.5 : 1);
-      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * dt));
+      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * (this.grid[p] === WATER ? 0.5 : 1) * dt));
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
           this.waterLeft.set(p, Math.min(this.waterMax.get(p), this.waterLeft.get(p) + (this.grid[p] === WATER ? 0.2 : 0.1) * dt));
@@ -229,6 +229,13 @@
       const gain = this.income * dt - 0.25 * rotted * dt;
       this.sap = Math.max(0, this.sap + gain);
       if (gain > 0) this.total += gain;
+      const st = this.stage();
+      while (this.stageAwarded < st) {
+        this.stageAwarded++;
+        const bonus = 100 * this.stageAwarded * this.stageAwarded;
+        this.sap += bonus;
+        this.onMessage("Stage " + this.stageAwarded + " reached: +" + bonus + " sap.", "");
+      }
       this._rot(dt);
       this._rivals();
       if (this.total >= STAGES[STAGES.length - 1]) { this.won = true; this.onMessage("The tree has reached full height. You win.", "win"); }
@@ -285,7 +292,7 @@
         v: 1, seed: this.seed, grid: this.grid,
         waterLeft: [...this.waterLeft], waterMax: [...this.waterMax], claimed: [...this.claimed], eta: [...this.eta],
         roots: [...this.roots], owned: [...this.owned], sap: this.sap, total: this.total, time: this.time,
-        rotTimer: this.rotTimer, spreadTimer: this.spreadTimer, rotDmgTimer: this.rotDmgTimer, won: this.won,
+        stageAwarded: this.stageAwarded, rotTimer: this.rotTimer, spreadTimer: this.spreadTimer, rotDmgTimer: this.rotDmgTimer, won: this.won,
       });
     }
     static load(json) {
@@ -296,6 +303,7 @@
       s.claimed = new Set(d.claimed); s.eta = new Map(d.eta); s.roots = new Map(d.roots); s.owned = new Set(d.owned);
       s.sap = d.sap; s.total = d.total; s.time = d.time; s.won = d.won;
       for (const [p, l] of s.waterLeft) if (l <= 0.01) s.dried.add(p);
+      s.stageAwarded = d.stageAwarded !== undefined ? d.stageAwarded : s.stage();
       s.rotTimer = d.rotTimer; s.spreadTimer = d.spreadTimer; s.rotDmgTimer = d.rotDmgTimer;
       s.rand = mulberry32((d.seed ^ Math.floor(d.time * 1000)) >>> 0);
       return s;
