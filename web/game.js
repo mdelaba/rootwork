@@ -141,6 +141,7 @@
   let hover = -1, mode = "grow", shake = 0, flash = 0, flashColor = "#fff";
   let shownStage = 0, wasDry = false, lastTs = 0, hudTimer = 0, saveTimer = 0, clock = 0;
   let mouse = { x: 0, y: 0 };
+  let dragFrom = -1;
 
   function newGame(fresh) {
     let loaded = null;
@@ -476,6 +477,10 @@
   }
 
   function drawHover(t) {
+    if (dragFrom >= 0) {
+      g.strokeStyle = "rgba(255,225,120," + (0.7 + 0.3 * Math.sin(t * 8)) + ")"; g.lineWidth = 3;
+      g.beginPath(); g.arc(cx(dragFrom), cy(dragFrom), 16, 0, 6.283); g.stroke();
+    }
     if (hover < 0) return;
     const x = GX0 + X(hover) * CELL, y = GY0 + Y(hover) * CELL;
     let col = "rgba(255,255,255,.5)";
@@ -623,6 +628,7 @@
 
   canvas.addEventListener("mousemove", (e) => {
     hover = cellAt(e);
+    dragStep(hover);
     const tip = $("tip");
     if (hover < 0) { tip.style.display = "none"; return; }
     tip.textContent = tipText(hover); tip.style.display = "block";
@@ -634,14 +640,26 @@
     Snd.init();
     const i = cellAt(e);
     if (i < 0 || sim.won) return;
-    if (e.button === 2 || mode === "cut") doCut(i); else if (e.button === 0) doGrow(i);
+    if (e.button === 2 || mode === "cut") doCut(i);
+    else if (e.button === 0) {
+      if (sim.roots.has(i)) dragFrom = i; // press on a root, then drag to grow from it
+      else doGrow(i);
+    }
   });
+  window.addEventListener("mouseup", () => { dragFrom = -1; });
 
-  function doGrow(i) {
-    const res = sim.grow(i);
+  function doGrow(i, from) {
+    const res = sim.grow(i, from);
     if (res === "ok") { Snd.grow(); burst(cx(i), cy(i), "#c79a5a", 12, 80, 0.6, 2.4); burst(cx(i), cy(i), "#ffe9a8", 5, 60, 0.5, 2); }
-    else if (res === "poor") { Snd.deny(); onMessage("Not enough sap (" + Math.ceil(sim.cost(i)) + " needed).", ""); }
+    else if (res === "poor") { Snd.deny(); onMessage("Not enough sap (" + Math.ceil(sim.cost(i)) + " needed).", ""); dragFrom = -1; }
     else Snd.deny();
+    return res;
+  }
+
+  function dragStep(i) {
+    if (dragFrom < 0 || i < 0 || i === dragFrom || !neigh(dragFrom).includes(i)) return;
+    if (sim.roots.has(i)) { dragFrom = i; return; } // slide along existing roots
+    if (doGrow(i, dragFrom) === "ok") dragFrom = i; // keep drawing the root onward
   }
   function doCut(i) {
     const gone = sim.cut(i);

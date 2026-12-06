@@ -105,13 +105,16 @@
     }
 
     // returns "ok", "poor" (not enough sap) or "no"
-    grow(i) {
+    // `from` (optional) is the root cell the new root should attach to
+    grow(i, from) {
       if (!this.growable(i) || !this.isFrontier(i)) return "no";
+      if (from !== undefined && !(this.roots.has(from) && neigh(i).includes(from))) return "no";
       const c = this.cost(i);
       if (this.sap < c) return "poor";
       this.sap -= c;
       let parent = TRUNK;
-      for (const n of neigh(i)) if (this.roots.has(n)) { parent = n; break; }
+      if (from !== undefined) parent = from;
+      else for (const n of neigh(i)) if (this.roots.has(n)) { parent = n; break; }
       this.roots.set(i, { p: parent, rot: false });
       return "ok";
     }
