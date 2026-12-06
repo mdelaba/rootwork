@@ -78,7 +78,7 @@
       this._place(SPRING, 3, 14, H - 1, 0, W - 1, used);
       this._place(AMBER, 6, 4, H - 1, 0, W - 1, used);
       this._place(ROCK, 45, 1, H - 1, 0, W - 1, used);
-      for (const i of this.waterLeft.keys()) if (this.grid[i] === WATER) this.eta.set(i, this.rr(100, 280) + Y(i) * 5);
+      for (const i of this.waterLeft.keys()) if (this.grid[i] === WATER) this.eta.set(i, this.rr(100, 280));
     }
 
     _place(kind, count, y0, y1, x0, x1, used) {
@@ -161,7 +161,7 @@
       if (k === SPRING || k === CRYSTAL) return this.has("deeppump") ? 1.6 : 1;
       return 1;
     }
-    etaOf(i) { return this.eta.get(i) * (this.has("repel") ? 1.8 : 1); }
+    etaOf(i) { return this.eta.get(i) * (1 + 0.15 * Y(i)) * (this.has("repel") ? 1.8 : 1); }
     isDry() { return this.time % 65 >= 40; }
     seasonMult() { return this.isDry() ? (this.has("storage") ? 0.65 : 0.35) : 1; }
     rotFraction() { let n = 0; for (const r of this.roots.values()) if (r.rot) n++; return n / this.roots.size; }
