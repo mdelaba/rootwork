@@ -142,7 +142,7 @@
   // ---------------------------------------------------------------- state
   let sim, deco, surfaceDeco;
   let particles = [], sapP = [];
-  let hover = -1, mode = "grow", shake = 0, flash = 0, flashColor = "#fff";
+  let hover = -1, shake = 0, flash = 0, flashColor = "#fff";
   let shownStage = 0, wasDry = false, lastTs = 0, hudTimer = 0, saveTimer = 0, clock = 0;
   let mouse = { x: 0, y: 0 };
   let dragFrom = -1;
@@ -515,8 +515,7 @@
     if (hover < 0) return;
     const x = GX0 + X(hover) * CELL, y = GY0 + Y(hover) * CELL;
     let col = "rgba(255,255,255,.5)";
-    if (mode === "cut") col = sim.roots.has(hover) && hover !== TRUNK ? "rgba(255,90,90,.9)" : "rgba(255,255,255,.2)";
-    else if (sim.growable(hover) && sim.isFrontier(hover)) col = sim.sap >= sim.cost(hover) ? "rgba(140,255,140,.95)" : "rgba(255,170,90,.95)";
+    if (sim.growable(hover) && sim.isFrontier(hover)) col = sim.sap >= sim.cost(hover) ? "rgba(140,255,140,.95)" : "rgba(255,170,90,.95)";
     g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(x + 2, y + 2, CELL - 4, CELL - 4);
     g.fillStyle = col.replace(/[\d.]+\)$/, "0.12)"); g.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
   }
@@ -682,7 +681,7 @@
     Snd.init();
     const i = cellAt(e);
     if (i < 0 || sim.won) return;
-    if (e.button === 2 || mode === "cut") doCut(i);
+    if (e.button === 2) doCut(i);
     else if (e.button === 0) {
       if (sim.roots.has(i)) dragFrom = i; // press on a root, then drag to grow from it
       else doGrow(i);
@@ -713,7 +712,6 @@
     for (const q of gone) burst(cx(q), cy(q), "#8a6a3a", 8, 110, 0.8, 2.6);
   }
 
-  $("mode").onclick = () => { mode = mode === "grow" ? "cut" : "grow"; $("mode").textContent = "Mode: " + (mode === "grow" ? "Grow" : "Cut"); };
   $("mute").onclick = () => { Snd.init(); $("mute").textContent = "Sound: " + (Snd.toggle() ? "off" : "on"); };
   $("again").onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } newGame(true); };
   $("restart").onclick = () => {
@@ -725,7 +723,6 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "n" || e.key === "N") $("music").click();
     if (e.key === "m" || e.key === "M") $("mute").click();
-    if (e.key === "c" || e.key === "C") $("mode").click();
   });
 
   newGame(false);
