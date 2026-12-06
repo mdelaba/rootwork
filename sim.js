@@ -206,15 +206,24 @@
       for (let i = 0; i < order.length; i++) for (const q of kids.get(order[i]) || []) order.push(q);
       this.flow.clear();
       const cap = this.capacity();
+      const pre = new Map(); // flow before the segment cap
       for (let j = order.length - 1; j >= 0; j--) {
         const p = order[j];
-        if (this.roots.get(p).rot) { this.flow.set(p, 0); continue; }
+        if (this.roots.get(p).rot) { this.flow.set(p, 0); pre.set(p, 1); continue; }
         let f = prod.get(p) || 0;
         for (const q of kids.get(p) || []) f += this.flow.get(q);
+        pre.set(p, f);
         this.flow.set(p, p === TRUNK ? f : Math.min(f, cap));
       }
+      // share of each source's output that actually gets through the capped segments
+      const delivered = new Map([[TRUNK, 1]]);
+      for (const p of order) {
+        if (p === TRUNK) continue;
+        const f = pre.get(p), ratio = f > 0 ? this.flow.get(p) / f : 1;
+        delivered.set(p, ratio * delivered.get(this.roots.get(p).p));
+      }
       this.income = (this.flow.get(TRUNK) * this.seasonMult() + LEAF_INCOME) * (this.has("press") ? 1.5 : 1);
-      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * (this.grid[p] === WATER ? 0.5 : 1) * dt));
+      for (const [p, v] of prod) if (this.waterLeft.has(p)) this.waterLeft.set(p, Math.max(0, this.waterLeft.get(p) - v * this.seasonMult() * (this.grid[p] === WATER ? 0.5 : 1) * (delivered.get(p) ?? 1) * dt));
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
           this.waterLeft.set(p, Math.min(this.waterMax.get(p), this.waterLeft.get(p) + (this.grid[p] === WATER ? 0.2 : 0.1) * dt));
