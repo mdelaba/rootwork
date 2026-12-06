@@ -23,7 +23,7 @@
     cap4: { name: "Thick Roots IV", cost: 2500, req: "cap3", desc: "Segment capacity to 28." },
     antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s) and new rot appears 50% less often." },
     press: { name: "Sap Press", cost: 5000, req: "cap3", desc: "All income x1.5." },
-    storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
+    storage: { name: "Drought Storage", cost: 900, desc: "Dry season keeps 85% of your flow instead of 35%." },
   };
 
   const idx = (x, y) => y * W + x;
@@ -165,7 +165,7 @@
     }
     etaOf(i) { return this.eta.get(i) * 2 * (1 + 0.2 * Y(i)) * (this.has("repel") ? 1.8 : 1); }
     isDry() { return this.time % 65 >= 40; }
-    seasonMult() { return this.isDry() ? (this.has("storage") ? 0.65 : 0.35) : 1; }
+    seasonMult() { return this.isDry() ? (this.has("storage") ? 0.85 : 0.35) : 1; }
     rotFraction() { let n = 0; for (const r of this.roots.values()) if (r.rot) n++; return n / this.roots.size; }
 
     _produce() {
