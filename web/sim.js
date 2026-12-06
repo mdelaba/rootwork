@@ -52,6 +52,7 @@
       this.waterLeft = new Map();
       this.waterMax = new Map();
       this.claimed = new Set();
+      this.dried = new Set();
       this.eta = new Map();
       this.roots = new Map(); // index -> {p, rot}
       this.flow = new Map();
@@ -171,7 +172,7 @@
         if (r.rot) continue;
         const k = this.grid[p];
         if (YIELD[k] && !this.claimed.has(p)) {
-          if ((k === WATER || k === CRYSTAL) && this.waterLeft.get(p) <= 0) continue;
+          if ((k === WATER || k === CRYSTAL) && this.dried.has(p)) continue;
           prod.set(p, YIELD[k] * this.ymult(k));
         }
       }
@@ -215,6 +216,11 @@
       for (const p of this.waterLeft.keys()) {
         if (!(this.roots.has(p) && prod.has(p)))
           this.waterLeft.set(p, Math.min(this.waterMax.get(p), this.waterLeft.get(p) + (this.grid[p] === WATER ? 0.2 : 0.1) * dt));
+      }
+      for (const p of this.waterLeft.keys()) {
+        const l = this.waterLeft.get(p), m = this.waterMax.get(p);
+        if (l <= 0.01) this.dried.add(p);
+        else if (l >= 0.3 * m) this.dried.delete(p); // must refill to 30% before flowing again, so flow doesn't flicker
       }
       let rotted = 0;
       for (const r of this.roots.values()) if (r.rot) rotted++;
@@ -285,6 +291,7 @@
       s.grid = d.grid; s.waterLeft = new Map(d.waterLeft); s.waterMax = new Map(d.waterMax);
       s.claimed = new Set(d.claimed); s.eta = new Map(d.eta); s.roots = new Map(d.roots); s.owned = new Set(d.owned);
       s.sap = d.sap; s.total = d.total; s.time = d.time; s.won = d.won;
+      for (const [p, l] of s.waterLeft) if (l <= 0.01) s.dried.add(p);
       s.rotTimer = d.rotTimer; s.spreadTimer = d.spreadTimer; s.rotDmgTimer = d.rotDmgTimer;
       s.rand = mulberry32((d.seed ^ Math.floor(d.time * 1000)) >>> 0);
       return s;

@@ -600,7 +600,7 @@
     g.restore();
 
     hudTimer += dt; saveTimer += dt;
-    if (hudTimer > 0.1) { hudTimer = 0; updateHud(); }
+    if (hudTimer > 0.1) { hudTimer = 0; updateHud(); if (hover >= 0) $("tip").textContent = tipText(hover); }
     if (saveTimer > 5) { saveTimer = 0; try { localStorage.setItem(SAVE_KEY, sim.serialize()); } catch (e) { /* ignore */ } }
     requestAnimationFrame(frame);
   }
