@@ -653,6 +653,11 @@
   $("mode").onclick = () => { mode = mode === "grow" ? "cut" : "grow"; $("mode").textContent = "Mode: " + (mode === "grow" ? "Grow" : "Cut"); };
   $("mute").onclick = () => { Snd.init(); $("mute").textContent = "Sound: " + (Snd.toggle() ? "off" : "on"); };
   $("again").onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } newGame(true); };
+  $("restart").onclick = () => {
+    if (!confirm("Start a new game? Your current tree will be lost.")) return;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+    newGame(true);
+  };
   $("music").onclick = () => { Snd.init(); $("music").textContent = "Music: " + (Snd.toggleMusic() ? "off" : "on"); };
   window.addEventListener("keydown", (e) => {
     if (e.key === "n" || e.key === "N") $("music").click();
