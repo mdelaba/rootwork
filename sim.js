@@ -21,7 +21,7 @@
     surgeon: { name: "Rot Surgeon", cost: 450, desc: "Cutting a root refunds 40% of its growth cost." },
     repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
     cap4: { name: "Thick Roots IV", cost: 4000, req: "cap3", desc: "Segment capacity to 28." },
-    antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s)." },
+    antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s) and new rot appears 50% less often." },
     storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
   };
 
@@ -236,6 +236,7 @@
     _rot(dt) {
       let interval = 100 / (1 + this.roots.size / 40);
       if (this.has("resist")) interval *= 1.5;
+      if (this.has("antibodies")) interval *= 1.5;
       this.rotTimer += dt;
       if (this.rotTimer >= interval && this.roots.size > 14) {
         this.rotTimer = 0;
