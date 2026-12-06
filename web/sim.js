@@ -205,10 +205,10 @@
     }
 
     _rot(dt) {
-      let interval = 45 / (1 + this.roots.size / 30);
+      let interval = 100 / (1 + this.roots.size / 40);
       if (this.has("resist")) interval *= 1.5;
       this.rotTimer += dt;
-      if (this.rotTimer >= interval && this.roots.size > 8) {
+      if (this.rotTimer >= interval && this.roots.size > 14) {
         this.rotTimer = 0;
         const keys = [...this.roots.keys()];
         const pick = keys[Math.floor(this.rand() * keys.length)];
@@ -218,9 +218,9 @@
         }
       }
       this.spreadTimer += dt;
-      if (this.spreadTimer >= 5) {
+      if (this.spreadTimer >= 8) {
         this.spreadTimer = 0;
-        const chance = this.has("resist") ? 0.15 : 0.35;
+        const chance = this.has("resist") ? 0.07 : 0.18;
         const infect = [];
         for (const [p, r] of this.roots) {
           if (!r.rot) continue;
@@ -228,7 +228,7 @@
         }
         for (const q of infect) this.roots.get(q).rot = true;
       }
-      if (this.rotFraction() > 0.35) {
+      if (this.rotFraction() > 0.5) {
         this.rotDmgTimer += dt;
         if (this.rotDmgTimer >= 10) {
           this.rotDmgTimer = 0;
