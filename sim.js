@@ -22,7 +22,7 @@
     repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
     cap4: { name: "Thick Roots IV", cost: 2500, req: "cap3", desc: "Segment capacity to 28." },
     antibodies: { name: "Antibodies", cost: 900, req: "resist", desc: "Rotten roots heal themselves (30% per 8s) and new rot appears 50% less often." },
-    press: { name: "Sap Press", cost: 5000, req: "cap3", desc: "All income x2." },
+    press: { name: "Sap Press", cost: 6000, req: "cap3", desc: "All income x2." },
     storage: { name: "Drought Storage", cost: 600, desc: "Dry season keeps 75% of your flow instead of 35%." },
   };
 
