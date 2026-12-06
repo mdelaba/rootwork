@@ -56,7 +56,8 @@
     }
     function schedule() {
       if (!ctx || muted || !musicOn) { if (ctx) nextStep = Math.max(nextStep, ctx.currentTime); return; }
-      while (nextStep < ctx.currentTime + 0.35) { playStep(step, nextStep); step = (step + 1) % 32; nextStep += STEP; }
+      if (nextStep < ctx.currentTime - 0.05) nextStep = ctx.currentTime + 0.05;
+      while (nextStep < ctx.currentTime + 1.3) { playStep(step, nextStep); step = (step + 1) % 32; nextStep += STEP; }
     }
     function playStep(s, t) {
       const bar = Math.floor(s / 8), b = s % 8;
@@ -635,6 +636,8 @@
     tip.style.left = Math.min(mouse.x + 16, canvas.clientWidth - 200) + "px"; tip.style.top = mouse.y + 16 + "px";
   });
   canvas.addEventListener("mouseleave", () => { hover = -1; $("tip").style.display = "none"; });
+  window.addEventListener("keydown", () => Snd.init());
+  document.addEventListener("visibilitychange", () => Snd.init());
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
     Snd.init();
