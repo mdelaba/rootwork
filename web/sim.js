@@ -1,11 +1,11 @@
 // Rootwork game rules. No DOM, so it can be tested in node.
 (function (root) {
-  const W = 11, H = 8;
-  const TRUNK = 5; // cell index of (x=5, y=0)
+  const W = 13, H = 20;
+  const TRUNK = 6; // cell index of (x=6, y=0)
   const LEAF_INCOME = 0.4;
-  const SOIL = 0, ROCK = 1, WATER = 2, MINERAL = 3, CRYSTAL = 4;
-  const YIELD = { 2: 0.8, 3: 1.6, 4: 6.0 };
-  const STAGES = [0, 120, 600, 2200, 6500, 15000];
+  const SOIL = 0, ROCK = 1, WATER = 2, MINERAL = 3, CRYSTAL = 4, SPRING = 5, AMBER = 6;
+  const YIELD = { 2: 0.8, 3: 1.6, 4: 6.0, 5: 3.5 };
+  const STAGES = [0, 200, 1200, 5000, 18000, 50000];
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const UPG = {
     rocktips: { name: "Rock Tips", cost: 120, desc: "Roots can grow through rock (cost x2.5)." },
@@ -15,6 +15,12 @@
     fungal: { name: "Fungal Web", cost: 260, excl: "taproot", desc: "Minerals within 2 cells feed you at 40%. Excludes Taproot." },
     taproot: { name: "Taproot", cost: 420, excl: "fungal", desc: "Unlocks crystal veins; deep roots 35% cheaper. Excludes Fungal Web." },
     resist: { name: "Rot Resistance", cost: 200, desc: "Rot starts later and spreads less." },
+    roothairs: { name: "Root Hairs", cost: 500, desc: "Water pockets yield 50% more." },
+    minertaste: { name: "Mineral Taste", cost: 650, desc: "Mineral veins yield 50% more." },
+    deeppump: { name: "Deep Pumps", cost: 1800, desc: "Deep springs and crystal veins yield 60% more." },
+    surgeon: { name: "Rot Surgeon", cost: 450, desc: "Cutting a root refunds 40% of its growth cost." },
+    repel: { name: "Rival Repellent", cost: 700, desc: "Rival trees take 80% longer to reach pockets." },
+    cap4: { name: "Thick Roots IV", cost: 4000, req: "cap3", desc: "Segment capacity to 14." },
     storage: { name: "Drought Storage", cost: 380, desc: "Dry season costs less flow." },
   };
 
@@ -63,13 +69,15 @@
 
     _generate() {
       const used = new Set();
-      for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) used.add(idx(5 + dx, dy));
-      this._place(WATER, 1, 2, 3, 3, 7, used); // one reachable pocket so the start is fair
-      this._place(WATER, 5, 2, 6, 0, W - 1, used);
-      this._place(MINERAL, 7, 1, 6, 0, W - 1, used);
-      this._place(CRYSTAL, 3, 6, 7, 0, W - 1, used);
-      this._place(ROCK, 14, 1, 7, 0, W - 1, used);
-      for (const i of this.waterLeft.keys()) if (this.grid[i] === WATER) this.eta.set(i, this.rr(100, 280));
+      for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) used.add(idx(6 + dx, dy));
+      this._place(WATER, 1, 2, 3, 4, 8, used); // one reachable pocket so the start is fair
+      this._place(WATER, 11, 2, H - 1, 0, W - 1, used);
+      this._place(MINERAL, 16, 1, H - 1, 0, W - 1, used);
+      this._place(CRYSTAL, 8, 7, H - 1, 0, W - 1, used);
+      this._place(SPRING, 3, 14, H - 1, 0, W - 1, used);
+      this._place(AMBER, 6, 4, H - 1, 0, W - 1, used);
+      this._place(ROCK, 45, 1, H - 1, 0, W - 1, used);
+      for (const i of this.waterLeft.keys()) if (this.grid[i] === WATER) this.eta.set(i, this.rr(100, 280) + Y(i) * 5);
     }
 
     _place(kind, count, y0, y1, x0, x1, used) {
@@ -116,6 +124,12 @@
       if (from !== undefined) parent = from;
       else for (const n of neigh(i)) if (this.roots.has(n)) { parent = n; break; }
       this.roots.set(i, { p: parent, rot: false });
+      if (this.grid[i] === AMBER) {
+        const bonus = 60 + Y(i) * 25;
+        this.sap += bonus; this.total += bonus; this.grid[i] = SOIL;
+        this.onMessage("Amber! A sap hoard worth " + Math.round(bonus) + ".", "");
+        this.amberHit = i;
+      }
       return "ok";
     }
 
@@ -125,6 +139,7 @@
       const doomed = [i];
       for (let k = 0; k < doomed.length; k++)
         for (const [q, r] of this.roots) if (r.p === doomed[k]) doomed.push(q);
+      if (this.has("surgeon")) for (const q of doomed) this.sap += 0.4 * 5 * (1 + 0.55 * Y(q));
       for (const q of doomed) this.roots.delete(q);
       return doomed;
     }
@@ -138,7 +153,14 @@
     }
     buy(id) { if (!this.canBuy(id)) return false; this.sap -= UPG[id].cost; this.owned.add(id); return true; }
 
-    capacity() { return this.has("cap3") ? 9 : this.has("cap2") ? 6 : this.has("cap1") ? 4 : 2.5; }
+    capacity() { return this.has("cap4") ? 14 : this.has("cap3") ? 9 : this.has("cap2") ? 6 : this.has("cap1") ? 4 : 2.5; }
+    ymult(k) {
+      if (k === WATER) return this.has("roothairs") ? 1.5 : 1;
+      if (k === MINERAL) return this.has("minertaste") ? 1.5 : 1;
+      if (k === SPRING || k === CRYSTAL) return this.has("deeppump") ? 1.6 : 1;
+      return 1;
+    }
+    etaOf(i) { return this.eta.get(i) * (this.has("repel") ? 1.8 : 1); }
     isDry() { return this.time % 65 >= 40; }
     seasonMult() { return this.isDry() ? (this.has("storage") ? 0.65 : 0.35) : 1; }
     rotFraction() { let n = 0; for (const r of this.roots.values()) if (r.rot) n++; return n / this.roots.size; }
@@ -150,7 +172,7 @@
         const k = this.grid[p];
         if (YIELD[k] && !this.claimed.has(p)) {
           if ((k === WATER || k === CRYSTAL) && this.waterLeft.get(p) <= 0) continue;
-          prod.set(p, YIELD[k]);
+          prod.set(p, YIELD[k] * this.ymult(k));
         }
       }
       if (this.has("fungal")) {
@@ -158,7 +180,7 @@
           if (this.grid[m] !== MINERAL || this.roots.has(m)) continue;
           for (const [r, v] of this.roots) {
             if (!v.rot && Math.abs(X(r) - X(m)) + Math.abs(Y(r) - Y(m)) <= 2) {
-              prod.set(r, (prod.get(r) || 0) + YIELD[MINERAL] * 0.4);
+              prod.set(r, (prod.get(r) || 0) + YIELD[MINERAL] * 0.4 * this.ymult(MINERAL));
               break;
             }
           }
@@ -241,7 +263,7 @@
     _rivals() {
       for (const p of this.waterLeft.keys()) {
         if (this.grid[p] !== WATER || this.claimed.has(p) || this.roots.has(p)) continue;
-        if (this.time >= this.eta.get(p)) {
+        if (this.time >= this.etaOf(p)) {
           this.claimed.add(p);
           this.onMessage("A rival tree took the water pocket at depth " + Y(p) + ".", "rival");
         }
@@ -258,6 +280,7 @@
     }
     static load(json) {
       const d = JSON.parse(json);
+      if (d.grid.length !== W * H) throw new Error("old save");
       const s = new Sim(d.seed);
       s.grid = d.grid; s.waterLeft = new Map(d.waterLeft); s.waterMax = new Map(d.waterMax);
       s.claimed = new Set(d.claimed); s.eta = new Map(d.eta); s.roots = new Map(d.roots); s.owned = new Set(d.owned);
@@ -268,7 +291,7 @@
     }
   }
 
-  const api = { Sim, W, H, TRUNK, SOIL, ROCK, WATER, MINERAL, CRYSTAL, STAGES, UPG, idx, X, Y, neigh, mulberry32 };
+  const api = { Sim, W, H, TRUNK, SOIL, ROCK, WATER, MINERAL, CRYSTAL, SPRING, AMBER, STAGES, UPG, idx, X, Y, neigh, mulberry32 };
   if (typeof module !== "undefined") module.exports = api;
   else root.RW = api;
 })(typeof window !== "undefined" ? window : globalThis);

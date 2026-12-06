@@ -1,6 +1,9 @@
 (function () {
-  const { Sim, W, H, TRUNK, ROCK, WATER, MINERAL, CRYSTAL, STAGES, UPG, idx, X, Y, neigh, mulberry32 } = window.RW;
-  const CW = 960, CH = 760, CELL = 60, GX0 = 150, GY0 = 250;
+  const { Sim, W, H, TRUNK, ROCK, WATER, MINERAL, CRYSTAL, SPRING, AMBER, STAGES, UPG, idx, X, Y, neigh, mulberry32 } = window.RW;
+  const CW = 960, CH = 760, CELL = 60, GX0 = 90, GY0 = 250;
+  const WORLD_H = GY0 + H * CELL + 40, MAXCAM = WORLD_H - CH;
+  let camY = 0, camT = 0;
+  const clampCam = (v) => Math.max(0, Math.min(MAXCAM, v));
   const cx = (i) => GX0 + X(i) * CELL + CELL / 2;
   const cy = (i) => GY0 + Y(i) * CELL + CELL / 2;
   const SAVE_KEY = "rootwork-save-v1";
@@ -312,7 +315,7 @@
 
   // ---------------------------------------------------------------- drawing: underground
   function drawEarth(t) {
-    g.fillStyle = "#20160f"; g.fillRect(0, GY0 + 6, CW, CH - GY0);
+    g.fillStyle = "#20160f"; g.fillRect(0, GY0 + 6, CW, H * CELL + 200);
     const dry = sim.isDry();
     for (let y = 0; y < H; y++) {
       const gr = g.createLinearGradient(0, GY0 + y * CELL, 0, GY0 + (y + 1) * CELL);
@@ -391,6 +394,21 @@
       }
       g.restore();
       g.fillStyle = "rgba(255,255,255," + tw + ")"; g.beginPath(); g.arc(x + 3, y - 12, 2, 0, 6.283); g.fill();
+    } else if (k === SPRING) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + deco[i].ph);
+      g.save(); g.shadowColor = "rgba(90,255,230,.9)"; g.shadowBlur = 22;
+      const sg = g.createRadialGradient(x, y, 2, x, y, 26);
+      sg.addColorStop(0, "#eaffff"); sg.addColorStop(0.5, "#42e6d0"); sg.addColorStop(1, "#0b6d8a");
+      g.fillStyle = sg; g.beginPath(); g.arc(x, y, 24, 0, 6.283); g.fill(); g.restore();
+      g.strokeStyle = "rgba(220,255,255," + (0.8 - 0.6 * pulse) + ")"; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, 8 + pulse * 16, 0, 6.283); g.stroke();
+    } else if (k === AMBER) {
+      const tw = 0.6 + 0.4 * Math.sin(t * 2.2 + deco[i].ph);
+      g.save(); g.shadowColor = "rgba(255,170,40," + tw + ")"; g.shadowBlur = 16;
+      const ag = g.createRadialGradient(x - 6, y - 8, 2, x, y, 24);
+      ag.addColorStop(0, "#fff0b8"); ag.addColorStop(0.55, "#ffa21c"); ag.addColorStop(1, "#8a4a05");
+      g.fillStyle = ag; blobPath(i, 20, x, y); g.fill(); g.restore();
+      g.fillStyle = "rgba(255,255,255,.7)"; g.beginPath(); g.ellipse(x - 7, y - 9, 4, 2.4, -0.6, 0, 6.283); g.fill();
     } else if (k === CRYSTAL) {
       const open = sim.has("taproot"), pulse = 0.55 + 0.45 * Math.sin(t * 2 + deco[i].ph);
       g.save(); g.globalAlpha = open ? 1 : 0.55; g.shadowColor = "rgba(200,90,255," + (open ? pulse : 0.3) + ")"; g.shadowBlur = 20;
@@ -407,13 +425,13 @@
 
   // rival roots creeping toward unclaimed pockets
   function drawRivals(t) {
-    for (const [i, eta] of sim.eta) {
+    for (const i of sim.eta.keys()) {
       if (sim.grid[i] !== WATER) continue;
       const claimed = sim.claimed.has(i);
       if (sim.roots.has(i) && !claimed) continue;
-      const p = claimed ? 1 : Math.min(1, sim.time / eta);
+      const p = claimed ? 1 : Math.min(1, sim.time / sim.etaOf(i));
       if (p < 0.12) continue;
-      const fromLeft = X(i) < 5, ex = fromLeft ? GX0 : GX0 + W * CELL, tx = cx(i) + (fromLeft ? -25 : 25), y = cy(i);
+      const fromLeft = X(i) < TRUNK, ex = fromLeft ? GX0 : GX0 + W * CELL, tx = cx(i) + (fromLeft ? -25 : 25), y = cy(i);
       const len = Math.abs(tx - ex), reach = len * p;
       g.strokeStyle = "rgba(210,70,55," + (claimed ? 0.9 : 0.75) + ")"; g.lineWidth = claimed ? 4 : 3; g.lineCap = "round";
       g.beginPath();
@@ -475,6 +493,18 @@
         }
       }
     }
+  }
+
+  const ZONES = [[0, "TOPSOIL"], [6, "CLAY"], [13, "BEDROCK"]];
+  function drawDepthLabels() {
+    g.save(); g.font = "11px Georgia, serif"; g.textAlign = "right"; g.textBaseline = "middle";
+    for (let y = 0; y < H; y += 2) { g.fillStyle = "rgba(243,230,210,.35)"; g.fillText(String(y), GX0 - 10, GY0 + y * CELL + CELL / 2); }
+    g.font = "bold 12px Georgia, serif"; g.textAlign = "left";
+    for (const [y, name] of ZONES) {
+      g.fillStyle = "rgba(233,196,106,.55)"; g.fillText(name, GX0 + W * CELL + 10, GY0 + y * CELL + 12);
+      g.fillStyle = "rgba(233,196,106,.2)"; g.fillRect(GX0 + W * CELL + 4, GY0 + y * CELL, 1.5, 6 * CELL > 0 ? 24 : 0);
+    }
+    g.restore();
   }
 
   function drawHover(t) {
@@ -562,9 +592,11 @@
     g.save();
     if (shake > 0.1) { g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.9; }
     g.clearRect(0, 0, CW, CH);
+    camT = clampCam(camT); camY += (camT - camY) * Math.min(1, dt * 8);
+    g.translate(0, -Math.round(camY));
     drawSky(clock); drawGround(clock); drawTree(clock); drawEarth(clock);
     for (let i = 0; i < W * H; i++) drawCell(i, clock);
-    drawRivals(clock); drawRoots(clock); drawHover(clock); drawParticles();
+    drawRivals(clock); drawRoots(clock); drawHover(clock); drawParticles(); drawDepthLabels();
     g.restore();
 
     hudTimer += dt; saveTimer += dt;
@@ -585,6 +617,7 @@
     const rp = Math.round(sim.rotFraction() * 100);
     $("rotp").textContent = rp + "%"; $("rotp").style.color = rp > 0 ? "#c58be0" : "";
     $("rootn").textContent = sim.roots.size;
+    let dp = 0; for (const k of sim.roots.keys()) dp = Math.max(dp, Y(k)); $("depthn").textContent = dp + " / " + (H - 1);
     for (const id in UPG) {
       const b = document.getElementById("u_" + id), u = UPG[id];
       const owned = sim.has(id), locked = (u.excl && sim.has(u.excl)) || (u.req && !sim.has(u.req));
@@ -607,14 +640,14 @@
 
   function cellAt(e) {
     const r = canvas.getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * CW, py = ((e.clientY - r.top) / r.height) * CH;
+    const px = ((e.clientX - r.left) / r.width) * CW, py = ((e.clientY - r.top) / r.height) * CH + camY;
     mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
     const x = Math.floor((px - GX0) / CELL), y = Math.floor((py - GY0) / CELL);
     return x >= 0 && y >= 0 && x < W && y < H ? idx(x, y) : -1;
   }
 
   function tipText(i) {
-    const names = ["soil", "rock", "water pocket", "mineral vein", "crystal vein"];
+    const names = ["soil", "rock", "water pocket", "mineral vein", "crystal vein", "deep spring (never runs dry)", "amber (one-time sap hoard)"];
     let s = names[sim.grid[i]] + "  (depth " + Y(i) + ")";
     if (sim.roots.has(i)) s += "\nroot, flow " + (sim.flow.get(i) || 0).toFixed(1) + (sim.roots.get(i).rot ? "  ROTTING" : "");
     else if (sim.claimed.has(i)) s += "\nclaimed by a rival tree";
@@ -623,7 +656,7 @@
     else if (sim.grid[i] === CRYSTAL && !sim.has("taproot")) s += "\nneeds Taproot";
     else if (sim.growable(i)) s += "\nnot next to a root";
     if (sim.waterLeft.has(i) && !sim.claimed.has(i)) s += "\nremaining " + Math.floor(sim.waterLeft.get(i)) + " / " + Math.floor(sim.waterMax.get(i));
-    if (sim.grid[i] === WATER && !sim.claimed.has(i) && !sim.roots.has(i)) s += "\nrival arrives in ~" + Math.max(0, Math.ceil(sim.eta.get(i) - sim.time)) + "s";
+    if (sim.grid[i] === WATER && !sim.claimed.has(i) && !sim.roots.has(i)) s += "\nrival arrives in ~" + Math.max(0, Math.ceil(sim.etaOf(i) - sim.time)) + "s";
     return s;
   }
 
@@ -638,6 +671,11 @@
   canvas.addEventListener("mouseleave", () => { hover = -1; $("tip").style.display = "none"; });
   window.addEventListener("keydown", () => Snd.init());
   document.addEventListener("visibilitychange", () => Snd.init());
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); camT = clampCam(camT + e.deltaY * 0.8); }, { passive: false });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "PageDown") { camT = clampCam(camT + 180); e.preventDefault(); }
+    else if (e.key === "ArrowUp" || e.key === "PageUp") { camT = clampCam(camT - 180); e.preventDefault(); }
+  });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
     Snd.init();
@@ -653,7 +691,10 @@
 
   function doGrow(i, from) {
     const res = sim.grow(i, from);
-    if (res === "ok") { Snd.grow(); burst(cx(i), cy(i), "#c79a5a", 12, 80, 0.6, 2.4); burst(cx(i), cy(i), "#ffe9a8", 5, 60, 0.5, 2); }
+    if (res === "ok") {
+      if (cy(i) + CELL * 2 > camT + CH) camT = clampCam(cy(i) + CELL * 2 - CH);
+      if (sim.amberHit === i) { sim.amberHit = -1; Snd.buy(); burst(cx(i), cy(i), "#ffb347", 36, 170, 1.1, 3.2); }
+      Snd.grow(); burst(cx(i), cy(i), "#c79a5a", 12, 80, 0.6, 2.4); burst(cx(i), cy(i), "#ffe9a8", 5, 60, 0.5, 2); }
     else if (res === "poor") { Snd.deny(); onMessage("Not enough sap (" + Math.ceil(sim.cost(i)) + " needed).", ""); dragFrom = -1; }
     else Snd.deny();
     return res;
